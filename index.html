@@ -1,0 +1,1121 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Dashboard</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe UI', sans-serif; background: #0f1117; color: #e8eaf0; min-height: 100vh; padding: 28px 24px; }
+    .container { max-width: 1500px; margin: 0 auto; }
+    ::-webkit-scrollbar { width: 5px; height: 5px; } ::-webkit-scrollbar-track { background: transparent; } ::-webkit-scrollbar-thumb { background: #2a2d3e; border-radius: 3px; }
+
+    /* ── HEADER ─────────────────────────────────────────────── */
+    header { margin-bottom: 24px; display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 16px; }
+    .header-left { display: flex; align-items: center; gap: 16px; }
+    .logo { width: 36px; height: 36px; background: linear-gradient(135deg,#4f7cff,#7c5cfc); border-radius: 10px; display: flex; align-items: center; justify-content: center; font-size: 18px; flex-shrink: 0; }
+    .header-titles { }
+    .header-titles h1 { font-size: 22px; font-weight: 700; color: #f1f3f7; letter-spacing: -0.3px; line-height: 1.2; }
+    .header-titles .date-label { font-size: 11px; color: #6b7280; margin-top: 2px; }
+    .progress-compact { display: flex; align-items: center; gap: 10px; margin-top: 8px; }
+    .progress-bar-bg { background: #1e2130; border-radius: 8px; height: 4px; width: 180px; overflow: hidden; }
+    .progress-bar { height: 100%; background: linear-gradient(90deg,#4f7cff,#7c5cfc); border-radius: 8px; transition: width 0.4s; }
+    .progress-label { font-size: 11px; color: #6b7280; white-space: nowrap; }
+    .header-right { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+
+    /* ── SEARCH ─────────────────────────────────────────────── */
+    .search-wrap { position: relative; }
+    .search-wrap input { background: #1a1d2e; border: 1px solid #2a2d3e; border-radius: 10px; padding: 8px 14px 8px 34px; color: #e8eaf0; font-size: 13px; width: 200px; outline: none; transition: border-color 0.2s; }
+    .search-wrap input:focus { border-color: #4f7cff; width: 240px; }
+    .search-wrap::before { content: '⌕'; position: absolute; left: 10px; top: 50%; transform: translateY(-50%); font-size: 15px; color: #6b7280; }
+
+    /* ── BUTTONS ─────────────────────────────────────────────── */
+    .btn { padding: 7px 14px; border-radius: 9px; border: 1px solid #2a2d3e; background: #1a1d2e; color: #e8eaf0; font-size: 12px; font-weight: 600; cursor: pointer; transition: all 0.2s; white-space: nowrap; }
+    .btn:hover { background: #1f2235; border-color: #3a3d50; }
+    .btn.active, .btn-primary { background: #4f7cff; border-color: #4f7cff; color: #fff; }
+    .btn-primary:hover { background: #3d6be8; }
+    .btn-danger { background: rgba(239,68,68,0.1); border-color: rgba(239,68,68,0.3); color: #ef4444; }
+    .btn-danger:hover { background: rgba(239,68,68,0.2); }
+    .btn-sm { padding: 5px 10px; font-size: 11px; border-radius: 7px; }
+    .btn-icon { padding: 7px 10px; font-size: 14px; }
+
+    /* ── TAB NAV ─────────────────────────────────────────────── */
+    .tab-nav { display: flex; gap: 2px; background: #12141f; border-radius: 11px; padding: 3px; margin-bottom: 20px; width: fit-content; }
+    .tab-btn { padding: 7px 16px; border-radius: 8px; border: none; background: transparent; color: #6b7280; font-size: 13px; font-weight: 600; cursor: pointer; transition: all 0.2s; display: flex; align-items: center; gap: 6px; }
+    .tab-btn:hover { color: #e8eaf0; }
+    .tab-btn.active { background: #1a1d2e; color: #e8eaf0; box-shadow: 0 1px 4px rgba(0,0,0,0.3); }
+    .tab-btn .tab-count { font-size: 10px; background: #2a2d3e; color: #6b7280; padding: 1px 6px; border-radius: 20px; }
+    .tab-btn.active .tab-count { background: rgba(79,124,255,0.2); color: #4f7cff; }
+
+    /* ── VIEWS ─────────────────────────────────────────────── */
+    .view { display: none; }
+    .view.active { display: block; }
+
+    /* ── DUE BANNER ─────────────────────────────────────────── */
+    .due-banner { background: linear-gradient(135deg,rgba(239,68,68,0.1),rgba(245,158,11,0.06)); border: 1px solid rgba(239,68,68,0.2); border-radius: 10px; padding: 10px 14px; margin-bottom: 16px; display: none; }
+    .due-banner.show { display: block; }
+    .due-banner-title { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; color: #ef4444; margin-bottom: 7px; }
+    .due-banner-items { display: flex; flex-wrap: wrap; gap: 6px; }
+    .due-chip { font-size: 11px; background: rgba(239,68,68,0.1); border: 1px solid rgba(239,68,68,0.2); color: #fca5a5; padding: 3px 10px; border-radius: 20px; cursor: pointer; transition: all 0.2s; }
+    .due-chip:hover { background: rgba(239,68,68,0.2); }
+    .due-chip.today { background: rgba(245,158,11,0.1); border-color: rgba(245,158,11,0.25); color: #fcd34d; }
+
+    /* ── LIST VIEW ─────────────────────────────────────────── */
+    .section-label { font-size: 11px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: #6b7280; margin: 24px 0 8px; padding-left: 4px; }
+    .task-card { background: #1a1d2e; border: 1px solid #2a2d3e; border-radius: 12px; padding: 14px 16px; margin-bottom: 6px; display: flex; align-items: flex-start; gap: 12px; transition: all 0.2s; position: relative; overflow: hidden; }
+    .task-card::before { content:''; position:absolute; left:0; top:0; bottom:0; width:3px; border-radius:3px 0 0 3px; }
+    .task-card.prio-high::before { background:#ef4444; }
+    .task-card.prio-mid::before  { background:#f59e0b; }
+    .task-card.prio-low::before  { background:#3b82f6; }
+    .task-card:hover { background:#1f2235; border-color:#3a3d50; box-shadow:0 3px 16px rgba(0,0,0,0.25); }
+    .task-card.done { opacity:.4; }
+    .task-card.done .task-title { text-decoration:line-through; color:#6b7280; }
+    .task-card.hidden { display:none !important; }
+    .checkbox { width:20px; height:20px; min-width:20px; border-radius:50%; border:2px solid #3a3d50; display:flex; align-items:center; justify-content:center; margin-top:2px; transition:all 0.2s; cursor:pointer; flex-shrink:0; }
+    .checkbox:hover { border-color:#4f7cff; }
+    .task-card.done .checkbox { background:#4f7cff; border-color:#4f7cff; }
+    .checkbox svg { display:none; }
+    .task-card.done .checkbox svg { display:block; }
+    .task-body { flex:1; cursor:pointer; min-width:0; }
+    .task-title { font-size:14px; font-weight:600; color:#e8eaf0; line-height:1.3; }
+    .task-desc-preview { font-size:12px; color:#6b7280; margin-top:3px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:700px; }
+    .task-meta-row { display:flex; gap:7px; flex-wrap:wrap; align-items:center; margin-top:6px; }
+    .subtask-progress { font-size:11px; color:#6b7280; display:flex; align-items:center; gap:5px; }
+    .subtask-mini-bar { width:50px; height:3px; background:#2a2d3e; border-radius:3px; overflow:hidden; }
+    .subtask-mini-fill { height:100%; background:#4f7cff; border-radius:3px; transition:width 0.3s; }
+
+    /* BADGES */
+    .tag { font-size:10px; font-weight:700; letter-spacing:0.07em; text-transform:uppercase; padding:2px 7px; border-radius:20px; }
+    .tag-high { background:rgba(239,68,68,0.15); color:#ef4444; }
+    .tag-mid  { background:rgba(245,158,11,0.15); color:#f59e0b; }
+    .tag-low  { background:rgba(59,130,246,0.15); color:#60a5fa; }
+    .tag-done { background:rgba(34,197,94,0.15); color:#22c55e; }
+    .project-badge { font-size:10px; font-weight:600; padding:2px 8px; border-radius:20px; background:#12141f; border:1px solid #2a2d3e; color:#a5b4fc; }
+    .due-badge { font-size:10px; padding:2px 7px; border-radius:20px; font-weight:600; }
+    .due-badge.overdue { background:rgba(239,68,68,0.15); color:#ef4444; }
+    .due-badge.today   { background:rgba(245,158,11,0.15); color:#f59e0b; }
+    .due-badge.future  { background:rgba(59,130,246,0.1);  color:#60a5fa; }
+    .assignee-badge { font-size:10px; padding:2px 7px; border-radius:20px; background:rgba(124,92,252,0.1); border:1px solid rgba(124,92,252,0.2); color:#a78bfa; }
+    .blocked-pill { font-size:10px; color:#f59e0b; background:rgba(245,158,11,0.1); border:1px solid rgba(245,158,11,0.2); padding:2px 7px; border-radius:20px; }
+
+    /* ── KANBAN ─────────────────────────────────────────────── */
+    .kanban-toolbar { display:flex; justify-content:space-between; align-items:center; margin-bottom:14px; flex-wrap:wrap; gap:10px; }
+    .kanban-sort { display:flex; gap:6px; align-items:center; }
+    .kanban-sort-label { font-size:11px; color:#6b7280; font-weight:600; text-transform:uppercase; letter-spacing:0.07em; }
+    .sort-btn { padding:5px 11px; border-radius:7px; border:1px solid #2a2d3e; background:#1a1d2e; color:#6b7280; font-size:11px; font-weight:600; cursor:pointer; transition:all 0.2s; }
+    .sort-btn:hover { color:#e8eaf0; border-color:#3a3d50; }
+    .sort-btn.active { background:rgba(79,124,255,0.15); border-color:rgba(79,124,255,0.4); color:#4f7cff; }
+    .kanban-board { display:grid; grid-template-columns:repeat(4,1fr); gap:12px; }
+    @media(max-width:900px) { .kanban-board { grid-template-columns:repeat(2,1fr); } }
+    .kanban-col { background:#12141f; border-radius:12px; padding:12px; min-height:280px; transition:all 0.2s; }
+    .kanban-col.drag-over { background:#1a1f35; border:1px dashed #4f7cff; }
+    .kanban-col-title { font-size:11px; font-weight:700; letter-spacing:0.1em; text-transform:uppercase; color:#6b7280; margin-bottom:10px; padding-bottom:8px; border-bottom:1px solid #1e2130; display:flex; justify-content:space-between; align-items:center; }
+    .col-count { background:#1e2130; color:#6b7280; font-size:10px; padding:1px 6px; border-radius:20px; }
+    .k-card { background:#1a1d2e; border:1px solid #2a2d3e; border-radius:9px; padding:11px 13px; margin-bottom:7px; cursor:grab; transition:all 0.2s; position:relative; overflow:hidden; user-select:none; }
+    .k-card::before { content:''; position:absolute; left:0; top:0; bottom:0; width:3px; border-radius:3px 0 0 3px; }
+    .k-card.prio-high::before { background:#ef4444; }
+    .k-card.prio-mid::before  { background:#f59e0b; }
+    .k-card.prio-low::before  { background:#3b82f6; }
+    .k-card.done-card::before { background:#22c55e; }
+    .k-card:hover { background:#1f2235; transform:translateY(-1px); box-shadow:0 3px 10px rgba(0,0,0,0.3); }
+    .k-card.dragging { opacity:.4; transform:scale(0.97); }
+    .k-card.done-card .k-title { text-decoration:line-through; color:#6b7280; }
+    .k-card.hidden { display:none !important; }
+    .k-title { font-size:12px; font-weight:600; color:#e8eaf0; line-height:1.4; margin-bottom:5px; cursor:pointer; }
+    .k-meta { display:flex; gap:5px; flex-wrap:wrap; align-items:center; }
+    .k-badge { font-size:10px; color:#a5b4fc; background:#12141f; border:1px solid #2a2d3e; padding:2px 6px; border-radius:20px; }
+    .k-due { font-size:10px; padding:2px 6px; border-radius:20px; font-weight:600; }
+    .k-due.overdue { background:rgba(239,68,68,0.15); color:#ef4444; }
+    .k-due.today   { background:rgba(245,158,11,0.15); color:#f59e0b; }
+    .k-due.future  { background:rgba(59,130,246,0.1);  color:#60a5fa; }
+    .k-check { font-size:10px; color:#6b7280; cursor:pointer; padding:2px 6px; border-radius:20px; border:1px solid #2a2d3e; background:#0f1117; transition:all 0.2s; margin-left:auto; flex-shrink:0; }
+    .k-check:hover { border-color:#4f7cff; color:#4f7cff; }
+    .k-card.done-card .k-check { color:#22c55e; border-color:#22c55e; }
+    .k-card.backlog-card { opacity:.7; }
+    .k-card.backlog-card::before { background:#4b5563; }
+    .k-card.backlog-card .k-title { color:#9ca3af; }
+
+    /* ── EMAILS VIEW ─────────────────────────────────────────── */
+    .email-toolbar { display:flex; justify-content:space-between; align-items:center; margin-bottom:16px; flex-wrap:wrap; gap:10px; }
+    .email-filters { display:flex; gap:6px; }
+    .email-filter-btn { padding:5px 12px; border-radius:7px; border:1px solid #2a2d3e; background:#1a1d2e; color:#6b7280; font-size:11px; font-weight:600; cursor:pointer; transition:all 0.2s; }
+    .email-filter-btn.active { background:rgba(79,124,255,0.15); border-color:rgba(79,124,255,0.4); color:#4f7cff; }
+    .email-cols { display:grid; grid-template-columns:1fr 1fr; gap:16px; }
+    @media(max-width:800px) { .email-cols { grid-template-columns:1fr; } }
+    .email-col-header { font-size:11px; font-weight:700; letter-spacing:0.1em; text-transform:uppercase; color:#6b7280; margin-bottom:10px; padding-bottom:8px; border-bottom:1px solid #1e2130; display:flex; justify-content:space-between; }
+    .email-card { background:#1a1d2e; border:1px solid #2a2d3e; border-radius:10px; padding:13px 15px; margin-bottom:8px; cursor:pointer; transition:all 0.2s; position:relative; }
+    .email-card:hover { background:#1f2235; border-color:#3a3d50; }
+    .email-card.unread { border-left:3px solid #4f7cff; }
+    .email-card.prio-high { border-left:3px solid #ef4444; }
+    .email-card.hidden { display:none !important; }
+    .email-from { font-size:12px; font-weight:600; color:#a5b4fc; margin-bottom:3px; display:flex; justify-content:space-between; align-items:center; gap:8px; }
+    .email-from-name { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    .email-time { font-size:10px; color:#6b7280; white-space:nowrap; flex-shrink:0; }
+    .email-subject { font-size:13px; font-weight:600; color:#e8eaf0; margin-bottom:4px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    .email-preview { font-size:11px; color:#6b7280; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    .email-ai-row { margin-top:8px; padding-top:7px; border-top:1px solid #1e2130; display:flex; gap:6px; align-items:flex-start; flex-wrap:wrap; }
+    .email-ai-badge { font-size:10px; padding:2px 8px; border-radius:20px; font-weight:600; }
+    .email-ai-badge.urgent { background:rgba(239,68,68,0.15); color:#ef4444; }
+    .email-ai-badge.todo   { background:rgba(79,124,255,0.15); color:#60a5fa; }
+    .email-ai-badge.info   { background:rgba(34,197,94,0.1); color:#6ee7b7; }
+    .email-ai-text { font-size:11px; color:#9ca3af; flex:1; }
+    .email-create-task { font-size:10px; padding:2px 8px; border-radius:20px; border:1px solid rgba(79,124,255,0.3); color:#4f7cff; background:transparent; cursor:pointer; transition:all 0.2s; white-space:nowrap; }
+    .email-create-task:hover { background:rgba(79,124,255,0.15); }
+    .email-setup-notice { background:#12141f; border:1px dashed #2a2d3e; border-radius:12px; padding:32px; text-align:center; }
+    .email-setup-notice h3 { font-size:16px; font-weight:700; color:#f1f3f7; margin-bottom:8px; }
+    .email-setup-notice p { font-size:13px; color:#6b7280; line-height:1.6; max-width:480px; margin:0 auto 16px; }
+    .setup-steps { text-align:left; max-width:400px; margin:0 auto; display:flex; flex-direction:column; gap:8px; }
+    .setup-step { display:flex; gap:10px; align-items:flex-start; font-size:12px; color:#9ca3af; }
+    .step-num { background:#1a1d2e; border:1px solid #2a2d3e; border-radius:50%; width:20px; height:20px; min-width:20px; display:flex; align-items:center; justify-content:center; font-size:10px; font-weight:700; color:#4f7cff; margin-top:1px; }
+
+    /* ── MODALS ─────────────────────────────────────────────── */
+    .modal-overlay { display:none; position:fixed; inset:0; background:rgba(0,0,0,0.78); z-index:100; align-items:center; justify-content:center; padding:16px; }
+    .modal-overlay.open { display:flex; }
+    .modal { background:#1a1d2e; border:1px solid #3a3d50; border-radius:16px; padding:22px; width:90%; max-width:500px; display:flex; flex-direction:column; gap:14px; }
+    .modal h2 { font-size:15px; font-weight:700; color:#f1f3f7; }
+    .modal label { font-size:11px; font-weight:600; letter-spacing:0.06em; text-transform:uppercase; color:#6b7280; display:block; margin-bottom:4px; }
+    .modal input, .modal select, .modal textarea { width:100%; padding:9px 11px; background:#12141f; border:1px solid #2a2d3e; border-radius:8px; color:#e8eaf0; font-size:13px; outline:none; transition:border-color 0.2s; font-family:inherit; }
+    .modal input:focus, .modal select:focus, .modal textarea:focus { border-color:#4f7cff; }
+    .modal textarea { resize:vertical; min-height:76px; }
+    .modal-row { display:flex; gap:10px; }
+    .modal-row > .fg { flex:1; display:flex; flex-direction:column; }
+    .fg { display:flex; flex-direction:column; }
+    .modal-actions { display:flex; gap:10px; margin-top:4px; }
+    .modal-actions > * { flex:1; }
+
+    /* DETAIL */
+    .detail-modal { background:#1a1d2e; border:1px solid #3a3d50; border-radius:16px; width:90%; max-width:660px; max-height:92vh; overflow-y:auto; display:flex; flex-direction:column; }
+    .detail-header { padding:18px 22px 14px; border-bottom:1px solid #242738; display:flex; align-items:flex-start; gap:12px; position:sticky; top:0; background:#1a1d2e; z-index:2; }
+    .detail-prio-bar { width:4px; border-radius:4px; min-height:28px; flex-shrink:0; margin-top:4px; }
+    .detail-prio-bar.prio-high { background:#ef4444; }
+    .detail-prio-bar.prio-mid  { background:#f59e0b; }
+    .detail-prio-bar.prio-low  { background:#3b82f6; }
+    .detail-title-input { background:transparent; border:none; color:#f1f3f7; font-size:17px; font-weight:700; width:100%; outline:none; padding:0; font-family:inherit; line-height:1.3; flex:1; }
+    .detail-title-input:focus { background:rgba(79,124,255,0.05); border-radius:6px; padding:2px 6px; margin:-2px -6px; }
+    .detail-close { background:none; border:none; color:#6b7280; font-size:18px; cursor:pointer; padding:0 0 0 8px; transition:color 0.2s; }
+    .detail-close:hover { color:#e8eaf0; }
+    .detail-body { padding:18px 22px; display:flex; flex-direction:column; gap:16px; }
+    .detail-row { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+    .detail-field { display:flex; flex-direction:column; gap:5px; }
+    .detail-field label { font-size:11px; font-weight:600; letter-spacing:0.07em; text-transform:uppercase; color:#6b7280; }
+    .detail-field input, .detail-field select, .detail-field textarea { padding:8px 10px; background:#12141f; border:1px solid #2a2d3e; border-radius:8px; color:#e8eaf0; font-size:13px; outline:none; transition:border-color 0.2s; font-family:inherit; width:100%; }
+    .detail-field input:focus, .detail-field select:focus, .detail-field textarea:focus { border-color:#4f7cff; }
+    .detail-field textarea { resize:vertical; min-height:88px; }
+    .detail-field input[type="date"]::-webkit-calendar-picker-indicator { filter:invert(0.5); cursor:pointer; }
+    .subtasks-section { display:flex; flex-direction:column; gap:8px; }
+    .subtasks-section label { font-size:11px; font-weight:600; letter-spacing:0.07em; text-transform:uppercase; color:#6b7280; }
+    .subtasks-header { display:flex; justify-content:space-between; align-items:center; }
+    .subtask-progress-text { font-size:11px; color:#6b7280; }
+    .subtask-progress-bar { height:3px; background:#1e2130; border-radius:3px; overflow:hidden; }
+    .subtask-progress-fill { height:100%; background:linear-gradient(90deg,#4f7cff,#7c5cfc); border-radius:3px; transition:width 0.4s; }
+    .subtasks-list { display:flex; flex-direction:column; gap:4px; }
+    .subtask-item { display:flex; align-items:center; gap:9px; padding:7px 11px; background:#12141f; border-radius:7px; border:1px solid #1e2130; transition:border-color 0.2s; }
+    .subtask-item:hover { border-color:#2a2d3e; }
+    .subtask-cb { width:15px; height:15px; min-width:15px; border-radius:50%; border:2px solid #3a3d50; cursor:pointer; display:flex; align-items:center; justify-content:center; transition:all 0.2s; flex-shrink:0; }
+    .subtask-cb:hover { border-color:#4f7cff; }
+    .subtask-cb.checked { background:#4f7cff; border-color:#4f7cff; }
+    .subtask-cb.checked::after { content:'✓'; font-size:9px; color:white; font-weight:700; }
+    .subtask-text { flex:1; font-size:13px; color:#e8eaf0; background:transparent; border:none; outline:none; font-family:inherit; }
+    .subtask-text.done-text { text-decoration:line-through; color:#6b7280; }
+    .subtask-del { background:none; border:none; color:#3a3d50; font-size:14px; cursor:pointer; padding:0 2px; transition:color 0.2s; }
+    .subtask-del:hover { color:#ef4444; }
+    .subtask-add-row { display:flex; gap:7px; }
+    .subtask-add-input { flex:1; padding:7px 10px; background:#12141f; border:1px solid #2a2d3e; border-radius:7px; color:#e8eaf0; font-size:12px; outline:none; font-family:inherit; transition:border-color 0.2s; }
+    .subtask-add-input:focus { border-color:#4f7cff; }
+    .comments-section { display:flex; flex-direction:column; gap:8px; }
+    .comments-section label { font-size:11px; font-weight:600; letter-spacing:0.07em; text-transform:uppercase; color:#6b7280; }
+    .comment-item { padding:9px 11px; background:#12141f; border-radius:8px; border-left:2px solid #2a2d3e; }
+    .comment-meta { font-size:10px; color:#4b5563; margin-bottom:3px; display:flex; justify-content:space-between; }
+    .comment-author { color:#a78bfa; font-weight:600; }
+    .comment-text { font-size:12px; color:#d1d5db; line-height:1.5; white-space:pre-wrap; }
+    .comment-add-row { display:flex; gap:8px; align-items:flex-end; }
+    .comment-add-input { flex:1; padding:8px 10px; background:#12141f; border:1px solid #2a2d3e; border-radius:8px; color:#e8eaf0; font-size:12px; outline:none; font-family:inherit; resize:none; min-height:56px; transition:border-color 0.2s; }
+    .comment-add-input:focus { border-color:#4f7cff; }
+    .detail-meta-strip { padding:9px 22px; background:#12141f; border-top:1px solid #242738; font-size:10px; color:#4b5563; display:flex; gap:14px; flex-wrap:wrap; }
+    .detail-footer { padding:14px 22px; border-top:1px solid #242738; display:flex; gap:8px; align-items:center; }
+    .detail-footer .spacer { flex:1; }
+
+    /* ── EMAIL DETAIL ─────────────────────────────────────────── */
+    .email-detail-modal { background:#1a1d2e; border:1px solid #3a3d50; border-radius:16px; width:90%; max-width:680px; max-height:90vh; overflow-y:auto; display:flex; flex-direction:column; }
+    .email-detail-header { padding:18px 22px 14px; border-bottom:1px solid #242738; position:sticky; top:0; background:#1a1d2e; z-index:2; }
+    .email-detail-subject { font-size:17px; font-weight:700; color:#f1f3f7; margin-bottom:8px; }
+    .email-detail-meta { display:flex; gap:12px; flex-wrap:wrap; font-size:12px; color:#6b7280; }
+    .email-detail-body { padding:18px 22px; }
+    .email-detail-text { font-size:13px; color:#d1d5db; line-height:1.7; white-space:pre-wrap; }
+    .email-detail-ai { margin-top:16px; padding:14px; background:#12141f; border-radius:10px; border:1px solid #2a2d3e; }
+    .email-detail-ai-title { font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:0.07em; color:#6b7280; margin-bottom:8px; }
+    .email-detail-footer { padding:14px 22px; border-top:1px solid #242738; display:flex; gap:8px; }
+
+    /* TOAST */
+    .toast { position:fixed; bottom:22px; right:22px; background:#1a1d2e; border:1px solid #3a3d50; border-radius:10px; padding:11px 16px; font-size:13px; color:#e8eaf0; transform:translateY(80px); opacity:0; transition:all 0.3s; z-index:300; max-width:300px; }
+    .toast.show { transform:translateY(0); opacity:1; }
+    footer { margin-top:36px; padding-top:14px; border-top:1px solid #1e2130; font-size:11px; color:#2a2d3e; text-align:center; }
+    .loading { text-align:center; padding:50px; color:#6b7280; font-size:13px; }
+
+    /* FILTER CHIPS */
+    .filter-chip { padding:4px 12px; border-radius:20px; border:1px solid #2a2d3e; background:#1a1d2e; color:#6b7280; font-size:11px; font-weight:600; cursor:pointer; transition:all 0.18s; white-space:nowrap; }
+    .filter-chip:hover { color:#e8eaf0; border-color:#3a3d50; }
+    .filter-chip.active { background:rgba(79,124,255,0.15); border-color:rgba(79,124,255,0.4); color:#4f7cff; }
+
+    /* GITHUB ITEMS */
+    .gh-card { background:#1a1d2e; border:1px solid #2a2d3e; border-radius:12px; padding:14px 16px; margin-bottom:6px; display:flex; align-items:flex-start; gap:12px; transition:all 0.2s; position:relative; overflow:hidden; cursor:pointer; }
+    .gh-card::before { content:''; position:absolute; left:0; top:0; bottom:0; width:3px; border-radius:3px 0 0 3px; background:#6b7280; }
+    .gh-card.type-feature::before { background:#a78bfa; }
+    .gh-card.type-bug::before     { background:#ef4444; }
+    .gh-card.type-docs::before    { background:#60a5fa; }
+    .gh-card.type-qa::before      { background:#34d399; }
+    .gh-card:hover { background:#1f2235; border-color:#3a3d50; box-shadow:0 3px 16px rgba(0,0,0,0.25); }
+    .gh-card.hidden { display:none !important; }
+    .gh-icon { width:20px; height:20px; min-width:20px; display:flex; align-items:center; justify-content:center; font-size:12px; margin-top:2px; }
+    .gh-body { flex:1; min-width:0; }
+    .gh-title { font-size:14px; font-weight:600; color:#e8eaf0; line-height:1.3; }
+    .gh-meta { display:flex; gap:7px; flex-wrap:wrap; align-items:center; margin-top:6px; }
+    .gh-num { font-size:10px; color:#6b7280; }
+    .gh-label { font-size:10px; padding:2px 7px; border-radius:20px; font-weight:600; }
+    .gh-label.type-feature { background:rgba(167,139,250,0.15); color:#a78bfa; }
+    .gh-label.type-bug     { background:rgba(239,68,68,0.15);  color:#ef4444; }
+    .gh-label.type-docs    { background:rgba(96,165,250,0.15);  color:#60a5fa; }
+    .gh-label.type-qa      { background:rgba(52,211,153,0.15);  color:#34d399; }
+    .gh-label.default      { background:#12141f; border:1px solid #2a2d3e; color:#6b7280; }
+    .gh-pid { font-size:10px; background:rgba(124,92,252,0.1); border:1px solid rgba(124,92,252,0.2); color:#a78bfa; padding:2px 7px; border-radius:20px; font-weight:600; }
+    .gh-open-link { font-size:10px; color:#4f7cff; padding:2px 8px; border-radius:20px; border:1px solid rgba(79,124,255,0.3); background:transparent; cursor:pointer; transition:all 0.2s; white-space:nowrap; margin-left:auto; flex-shrink:0; }
+    .gh-open-link:hover { background:rgba(79,124,255,0.15); }
+    .gh-sync-info { font-size:11px; color:#4b5563; margin-bottom:10px; }
+  </style>
+</head>
+<body>
+<div class="container">
+
+  <!-- HEADER -->
+  <header>
+    <div class="header-left">
+      <div class="logo">⚡</div>
+      <div class="header-titles">
+        <h1>Command Center</h1>
+        <div class="date-label" id="date-label">…</div>
+      </div>
+    </div>
+    <div style="display:flex;flex-direction:column;align-items:flex-end;gap:8px;">
+      <div class="header-right">
+        <div class="search-wrap">
+          <input type="text" id="search" placeholder="Suchen…" oninput="filterAll(this.value)">
+        </div>
+        <button class="btn btn-primary btn-icon" onclick="openAddModal()" title="Neue Aufgabe (Cmd+K)">+ Task</button>
+      </div>
+      <div class="progress-compact">
+        <div class="progress-bar-bg"><div class="progress-bar" id="progress"></div></div>
+        <span class="progress-label" id="progress-label">…</span>
+      </div>
+    </div>
+  </header>
+
+  <!-- DUE BANNER -->
+  <div class="due-banner" id="due-banner">
+    <div class="due-banner-title">⚠️ Handlungsbedarf heute</div>
+    <div class="due-banner-items" id="due-banner-items"></div>
+  </div>
+
+  <!-- TAB NAV -->
+  <div class="tab-nav">
+    <button class="tab-btn active" id="tab-list"   onclick="switchTab('list')">☰ Liste <span class="tab-count" id="cnt-tab-list">0</span></button>
+    <button class="tab-btn"        id="tab-kanban" onclick="switchTab('kanban')">⬛ Kanban</button>
+    <button class="tab-btn"        id="tab-email"  onclick="switchTab('email')">✉️ Posteingang <span class="tab-count" id="cnt-tab-email">0</span></button>
+  </div>
+
+  <!-- SOURCE FILTER BAR -->
+  <div id="source-filter-bar" style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:16px;align-items:center;">
+    <span style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.07em;color:#6b7280;margin-right:2px;">Quelle:</span>
+    <button class="filter-chip active" id="src-all"    onclick="setSourceFilter('all')">Alle</button>
+    <button class="filter-chip"        id="src-tasks"  onclick="setSourceFilter('tasks')">📋 Meine Tasks</button>
+    <button class="filter-chip"        id="src-github" onclick="setSourceFilter('github')">🐙 Mobility Match</button>
+    <span style="width:1px;background:#2a2d3e;height:20px;margin:0 4px;"></span>
+    <span style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.07em;color:#6b7280;margin-right:2px;">Status:</span>
+    <button class="filter-chip active" id="st-open" onclick="setStatusFilter('open')">Offen</button>
+    <button class="filter-chip"        id="st-all"  onclick="setStatusFilter('all')">Inkl. erledigt</button>
+  </div>
+
+  <!-- LIST VIEW -->
+  <div class="view active" id="view-list">
+    <div class="loading" id="list-loading">Lädt…</div>
+  </div>
+
+  <!-- KANBAN VIEW -->
+  <div class="view" id="view-kanban">
+    <div class="kanban-toolbar">
+      <div class="kanban-sort">
+        <span class="kanban-sort-label">Sortierung:</span>
+        <button class="sort-btn active" id="sort-prio"  onclick="setKanbanSort('prio')">Priorität</button>
+        <button class="sort-btn"        id="sort-due"   onclick="setKanbanSort('due')">Fälligkeit</button>
+        <button class="sort-btn"        id="sort-date"  onclick="setKanbanSort('date')">Erstellt</button>
+        <button class="sort-btn"        id="sort-title" onclick="setKanbanSort('title')">Titel A–Z</button>
+      </div>
+      <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
+        <span class="kanban-sort-label">Quelle:</span>
+        <button class="sort-btn active" id="ksrc-all"    onclick="setKanbanSource('all')">Alle</button>
+        <button class="sort-btn"        id="ksrc-tasks"  onclick="setKanbanSource('tasks')">📋 Meine</button>
+        <button class="sort-btn"        id="ksrc-github" onclick="setKanbanSource('github')">🐙 MM</button>
+        <span style="width:1px;background:#2a2d3e;height:16px;margin:0 2px"></span>
+        <span class="kanban-sort-label">Projekt:</span>
+        <div id="kanban-project-filters" style="display:flex;gap:4px;flex-wrap:wrap;"></div>
+      </div>
+    </div>
+    <div class="kanban-board">
+      <div class="kanban-col" id="col-high" ondragover="onDragOver(event)" ondrop="onDrop(event,'prio-high','Kritisch')" ondragleave="onDragLeave(event)">
+        <div class="kanban-col-title">🔴 Kritisch <span class="col-count" id="cnt-high">0</span></div>
+      </div>
+      <div class="kanban-col" id="col-mid" ondragover="onDragOver(event)" ondrop="onDrop(event,'prio-mid','Wichtig')" ondragleave="onDragLeave(event)">
+        <div class="kanban-col-title">🟡 Wichtig <span class="col-count" id="cnt-mid">0</span></div>
+      </div>
+      <div class="kanban-col" id="col-low" ondragover="onDragOver(event)" ondrop="onDrop(event,'prio-low','Geplant')" ondragleave="onDragLeave(event)">
+        <div class="kanban-col-title">🔵 Geplant <span class="col-count" id="cnt-low">0</span></div>
+      </div>
+      <div class="kanban-col" id="col-done" ondragover="onDragOver(event)" ondrop="onDrop(event,'done','Erledigt')" ondragleave="onDragLeave(event)">
+        <div class="kanban-col-title">✅ Erledigt <span class="col-count" id="cnt-done">0</span></div>
+      </div>
+    </div>
+    <!-- GitHub items row -->
+    <div id="kanban-gh-section" style="margin-top:20px;display:none;">
+      <div class="section-label" style="margin-bottom:10px;">🐙 Mobility Match — GitHub Issues &amp; PROJECT-STATUS</div>
+      <div id="kanban-gh-items" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:8px;"></div>
+    </div>
+  </div>
+
+  <!-- EMAIL VIEW -->
+  <div class="view" id="view-email">
+    <div class="email-toolbar">
+      <div class="email-filters">
+        <button class="email-filter-btn active" id="ef-all"    onclick="setEmailFilter('all')">Alle</button>
+        <button class="email-filter-btn"        id="ef-unread" onclick="setEmailFilter('unread')">Ungelesen</button>
+        <button class="email-filter-btn"        id="ef-urgent" onclick="setEmailFilter('urgent')">⚠️ Dringend</button>
+        <button class="email-filter-btn"        id="ef-todo"   onclick="setEmailFilter('todo')">📋 Todo</button>
+      </div>
+    </div>
+    <div id="email-content"></div>
+  </div>
+
+  <footer id="footer-bar">Command Center · Supabase Echtzeit-Backend</footer>
+</div>
+
+<!-- ════ ADD MODAL ════ -->
+<div class="modal-overlay" id="add-modal">
+  <div class="modal">
+    <h2>➕ Neue Aufgabe</h2>
+    <div class="fg"><label>Titel *</label><input type="text" id="new-title" placeholder="Was muss erledigt werden?"></div>
+    <div class="modal-row">
+      <div class="fg"><label>Projekt</label><input type="text" id="new-project" placeholder="z.B. 9drive"></div>
+      <div class="fg"><label>Priorität</label>
+        <select id="new-prio">
+          <option value="prio-high">🔴 Kritisch</option>
+          <option value="prio-mid" selected>🟡 Wichtig</option>
+          <option value="prio-low">🔵 Geplant</option>
+        </select>
+      </div>
+    </div>
+    <div class="modal-row">
+      <div class="fg"><label>Fälligkeit</label><input type="date" id="new-due"></div>
+      <div class="fg"><label>Zuständig</label><input type="text" id="new-assignee" value="Fabian"></div>
+    </div>
+    <div class="fg"><label>Beschreibung</label><textarea id="new-desc" placeholder="Details, Links, Kontext…"></textarea></div>
+    <div class="fg"><label>Wartet auf</label><input type="text" id="new-blocked" placeholder="z.B. Handelsregister-Auszug"></div>
+    <div class="modal-actions">
+      <button class="btn btn-primary" onclick="saveNewTask()">Speichern</button>
+      <button class="btn" onclick="closeAddModal()">Abbrechen</button>
+    </div>
+  </div>
+</div>
+
+<!-- ════ DETAIL MODAL ════ -->
+<div class="modal-overlay" id="detail-modal">
+  <div class="detail-modal">
+    <div class="detail-header">
+      <div class="detail-prio-bar" id="d-prio-bar"></div>
+      <input class="detail-title-input" id="d-title" type="text" placeholder="Titel">
+      <button class="detail-close" onclick="closeDetailModal()">✕</button>
+    </div>
+    <div class="detail-body">
+      <div class="detail-row">
+        <div class="detail-field"><label>Priorität</label>
+          <select id="d-prio" onchange="updatePrioBar()">
+            <option value="prio-high">🔴 Kritisch</option>
+            <option value="prio-mid">🟡 Wichtig</option>
+            <option value="prio-low">🔵 Geplant</option>
+          </select>
+        </div>
+        <div class="detail-field"><label>Status</label>
+          <select id="d-status">
+            <option value="open">⬜ Offen</option>
+            <option value="done">✅ Erledigt</option>
+          </select>
+        </div>
+      </div>
+      <div class="detail-row">
+        <div class="detail-field"><label>Projekt</label><input type="text" id="d-project" placeholder="z.B. 9drive"></div>
+        <div class="detail-field"><label>Sektion</label>
+          <select id="d-section">
+            <option value="Kritisch">🔴 Kritisch</option>
+            <option value="Wichtig">🟡 Wichtig</option>
+            <option value="Geplant">🔵 Geplant</option>
+            <option value="Morgen">📅 Morgen</option>
+            <option value="Pitch">🎯 Pitch</option>
+          </select>
+        </div>
+      </div>
+      <div class="detail-row">
+        <div class="detail-field"><label>📅 Fälligkeit</label><input type="date" id="d-due"></div>
+        <div class="detail-field"><label>👤 Zuständig</label><input type="text" id="d-assignee" placeholder="Fabian"></div>
+      </div>
+      <div class="detail-field"><label>Beschreibung</label><textarea id="d-desc" placeholder="Details, Links, Kontext…"></textarea></div>
+      <div class="detail-field"><label>🔒 Wartet auf</label><input type="text" id="d-blocked"></div>
+      <!-- Subtasks -->
+      <div class="subtasks-section">
+        <div class="subtasks-header">
+          <label>✅ Subtasks</label>
+          <span class="subtask-progress-text" id="subtask-progress-text"></span>
+        </div>
+        <div class="subtask-progress-bar"><div class="subtask-progress-fill" id="subtask-progress-fill" style="width:0%"></div></div>
+        <div class="subtasks-list" id="subtasks-list"></div>
+        <div class="subtask-add-row">
+          <input type="text" class="subtask-add-input" id="subtask-new-input" placeholder="+ Neuer Subtask…" onkeydown="if(event.key==='Enter')addSubtask()">
+          <button class="btn btn-sm btn-primary" onclick="addSubtask()">+</button>
+        </div>
+      </div>
+      <!-- Comments -->
+      <div class="comments-section">
+        <label>💬 Kommentare</label>
+        <div id="comments-list"></div>
+        <div class="comment-add-row">
+          <textarea class="comment-add-input" id="comment-new-input" placeholder="Kommentar (Cmd+Enter zum Senden)…" onkeydown="if((event.metaKey||event.ctrlKey)&&event.key==='Enter'){event.preventDefault();addComment();}"></textarea>
+          <button class="btn btn-sm btn-primary" onclick="addComment()">↑</button>
+        </div>
+      </div>
+    </div>
+    <div class="detail-meta-strip" id="d-meta"></div>
+    <div class="detail-footer">
+      <button class="btn btn-danger btn-sm" onclick="deleteTask()">🗑 Löschen</button>
+      <div class="spacer"></div>
+      <button class="btn btn-sm" onclick="closeDetailModal()">Abbrechen</button>
+      <button class="btn btn-primary btn-sm" onclick="saveDetailTask()">Speichern ⌘↵</button>
+    </div>
+  </div>
+</div>
+
+<!-- ════ EMAIL DETAIL MODAL ════ -->
+<div class="modal-overlay" id="email-detail-modal">
+  <div class="email-detail-modal">
+    <div class="email-detail-header">
+      <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;">
+        <div class="email-detail-subject" id="ed-subject"></div>
+        <button class="detail-close" onclick="closeEmailDetail()">✕</button>
+      </div>
+      <div class="email-detail-meta" id="ed-meta"></div>
+    </div>
+    <div class="email-detail-body">
+      <div class="email-detail-text" id="ed-body"></div>
+      <div class="email-detail-ai" id="ed-ai" style="display:none">
+        <div class="email-detail-ai-title">🤖 KI-Analyse</div>
+        <div id="ed-ai-content"></div>
+      </div>
+    </div>
+    <div class="email-detail-footer">
+      <button class="btn btn-sm btn-primary" id="ed-create-task" onclick="createTaskFromEmail()">+ Als Task anlegen</button>
+      <button class="btn btn-sm" onclick="toggleEmailRead()">Als gelesen markieren</button>
+      <div class="spacer" style="flex:1"></div>
+      <button class="btn btn-sm" onclick="closeEmailDetail()">Schließen</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const SUPABASE_URL = 'https://frakxfzgfepuamwrtjyp.supabase.co';
+const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImZyYWt4ZnpnZmVwdWFtd3J0anlwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Nzg0OTU3NjgsImV4cCI6MjA5NDA3MTc2OH0.ivbnGU5Oww0iYhkQubxKudSHk5bNat-Yi-S6cydI_xw';
+const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+let tasks = [];
+let emails = [];
+let ghItems = [];
+let dragId = null;
+let currentTab = 'list';
+let kanbanSort = 'prio';
+let kanbanSource = 'all';
+let kanbanProject = 'all';
+let emailFilter = 'all';
+let sourceFilter = 'all';
+let statusFilter = 'open';
+let detailTaskId = null;
+let localSubtasks = [];
+let localComments = [];
+let currentEmailId = null;
+
+// ── Init ──────────────────────────────────────────────────────────────────
+async function init() {
+  document.getElementById('date-label').textContent =
+    new Date().toLocaleDateString('de-DE',{weekday:'long',day:'2-digit',month:'long',year:'numeric'});
+  await Promise.all([loadTasks(), loadEmails(), loadGhItems()]);
+  sb.channel('db-changes')
+    .on('postgres_changes',{event:'*',schema:'public',table:'tasks'},()=>loadTasks())
+    .on('postgres_changes',{event:'*',schema:'public',table:'emails'},()=>loadEmails())
+    .on('postgres_changes',{event:'*',schema:'public',table:'github_items'},()=>loadGhItems())
+    .subscribe();
+}
+
+async function loadGhItems() {
+  const {data} = await sb.from('github_items').select('*').order('number', {ascending:false});
+  ghItems = data||[];
+  if (currentTab==='list') renderList();
+}
+
+async function loadTasks() {
+  const {data} = await sb.from('tasks').select('*').order('position');
+  tasks = data||[];
+  renderAll();
+  checkDueDates();
+  buildProjectChips();
+}
+async function loadEmails() {
+  const {data} = await sb.from('emails').select('*').order('received_at',{ascending:false});
+  emails = data||[];
+  renderEmails();
+  updateEmailCount();
+}
+
+// ── Due Banner ─────────────────────────────────────────────────────────────
+function checkDueDates() {
+  const today = new Date().toISOString().split('T')[0];
+  const urgent = tasks.filter(t=>t.status!=='done'&&t.due_date&&t.due_date<=today);
+  const banner = document.getElementById('due-banner');
+  if (!urgent.length) { banner.classList.remove('show'); return; }
+  banner.classList.add('show');
+  document.getElementById('due-banner-items').innerHTML = urgent.map(t=>{
+    const cls = t.due_date===today?'today':'';
+    const lbl = t.due_date===today?'📅 Heute':'⚠️ Seit '+formatDateDE(t.due_date);
+    return `<span class="due-chip ${cls}" onclick="openDetail('${t.id}')">${lbl}: ${t.title}</span>`;
+  }).join('');
+}
+
+// ── Helpers ─────────────────────────────────────────────────────────────
+function dueBadge(due, cls='due-badge') {
+  if (!due) return '';
+  const today = new Date().toISOString().split('T')[0];
+  const st = due<today?'overdue':due===today?'today':'future';
+  const lb = {overdue:`⚠️ ${formatDateDE(due)}`,today:'📅 Heute',future:`📅 ${formatDateDE(due)}`};
+  return `<span class="${cls} ${st}">${lb[st]}</span>`;
+}
+function formatDateDE(iso){if(!iso)return'';const[y,m,d]=iso.split('-');return`${d}.${m}.${y}`;}
+function formatDateTime(iso){if(!iso)return'';const d=new Date(iso);return d.toLocaleDateString('de-DE',{day:'2-digit',month:'2-digit',year:'numeric'})+' '+d.toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'});}
+function formatTimeAgo(iso) {
+  if (!iso) return '';
+  const diff = Date.now() - new Date(iso).getTime();
+  const min = Math.floor(diff/60000);
+  if (min<60) return `vor ${min}m`;
+  const h = Math.floor(min/60);
+  if (h<24) return `vor ${h}h`;
+  return formatDateDE(iso.split('T')[0]);
+}
+
+// ── Source & Status Filters ───────────────────────────────────────────────
+function setSourceFilter(f) {
+  sourceFilter=f;
+  ['all','tasks','github'].forEach(x=>document.getElementById('src-'+x).classList.toggle('active',x===f));
+  // hide/show source filter bar per tab
+  renderAll();
+}
+function setStatusFilter(f) {
+  statusFilter=f;
+  document.getElementById('st-open').classList.toggle('active',f==='open');
+  document.getElementById('st-all').classList.toggle('active',f==='all');
+  renderAll();
+}
+
+// ── Render All ──────────────────────────────────────────────────────────
+function renderAll() {
+  renderList();
+  if (currentTab==='kanban') renderKanban();
+  updateProgress();
+  const openTasks = tasks.filter(t=>t.status!=='done').length;
+  const openGh    = ghItems.filter(g=>g.state==='open'||g.state==='backlog').length;
+  document.getElementById('cnt-tab-list').textContent = openTasks + openGh;
+}
+
+// ── LIST ──────────────────────────────────────────────────────────────────
+const SECTIONS=['Kritisch','Wichtig','Geplant','Morgen','Pitch'];
+const SEC_ICONS={Kritisch:'🔴 Kritisch — heute erledigen',Wichtig:'🟡 Wichtig — heute voranbringen',Geplant:'🔵 Geplant — wenn Zeit',Morgen:'📅 Morgen',Pitch:'🎯 Pitch'};
+
+function mkCard(t) {
+  const q=(document.getElementById('search').value||'').toLowerCase();
+  const vis=!q||[t.title,t.project||'',t.description||'',t.assignee||''].join(' ').toLowerCase().includes(q);
+  const pl=t.status==='done'?'tag-done':t.priority==='prio-high'?'tag-high':t.priority==='prio-mid'?'tag-mid':'tag-low';
+  const pt=t.status==='done'?'Erledigt':t.priority==='prio-high'?'Kritisch':t.priority==='prio-mid'?'Wichtig':'Geplant';
+  const subs=t.subtasks||[]; const sdone=subs.filter(s=>s.done).length;
+  const c=document.createElement('div');
+  c.className=`task-card ${t.priority} ${t.status==='done'?'done':''} ${!vis?'hidden':''}`;
+  c.dataset.id=t.id;
+  c.innerHTML=`
+    <div class="checkbox" onclick="event.stopPropagation();toggleTask('${t.id}')">
+      <svg width="11" height="11" viewBox="0 0 12 12" fill="none"><path d="M2 6l3 3 5-5" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    </div>
+    <div class="task-body" onclick="openDetail('${t.id}')">
+      <div class="task-header" style="display:flex;align-items:center;gap:7px;flex-wrap:wrap;">
+        <span class="task-title">${t.title}</span>
+        <span class="tag ${pl}">${pt}</span>
+        ${t.project?`<span class="project-badge">${t.project}</span>`:''}
+        ${t.blocked_by?`<span class="blocked-pill">🔒 ${t.blocked_by}</span>`:''}
+      </div>
+      ${t.description?`<div class="task-desc-preview">${t.description}</div>`:''}
+      <div class="task-meta-row">
+        ${dueBadge(t.due_date)}
+        ${t.assignee?`<span class="assignee-badge">👤 ${t.assignee}</span>`:''}
+        ${subs.length?`<span class="subtask-progress"><div class="subtask-mini-bar"><div class="subtask-mini-fill" style="width:${Math.round(sdone/subs.length*100)}%"></div></div>${sdone}/${subs.length}</span>`:''}
+      </div>
+    </div>`;
+  return c;
+}
+
+function renderList() {
+  const c=document.getElementById('view-list'); c.innerHTML='';
+  const q=(document.getElementById('search').value||'').toLowerCase();
+  const showTasks  = sourceFilter==='all' || sourceFilter==='tasks';
+  const showGithub = sourceFilter==='all' || sourceFilter==='github';
+
+  // ── My Tasks ──
+  if (showTasks) {
+    let filteredTasks = tasks;
+    if (statusFilter==='open') filteredTasks = tasks.filter(t=>t.status!=='done');
+
+    SECTIONS.forEach(sec=>{
+      const st=filteredTasks.filter(t=>t.section===sec); if(!st.length)return;
+      const l=document.createElement('div'); l.className='section-label'; l.textContent=SEC_ICONS[sec]||sec; c.appendChild(l);
+      st.forEach(t=>c.appendChild(mkCard(t)));
+    });
+    const orphans=filteredTasks.filter(t=>!SECTIONS.includes(t.section));
+    if(orphans.length){
+      const l=document.createElement('div'); l.className='section-label'; l.textContent='📌 Weitere'; c.appendChild(l);
+      orphans.forEach(t=>c.appendChild(mkCard(t)));
+    }
+  }
+
+  // ── GitHub Issues ──
+  if (showGithub && ghItems.length) {
+    let filtered = ghItems;
+    // backlog = active (not done), show by default; only hide 'closed' in open-only mode
+    if (statusFilter==='open') filtered = ghItems.filter(g=>g.state==='open'||g.state==='backlog');
+    if (!filtered.length) return;
+
+    const synced = ghItems[0]?.synced_at ? formatDateTime(ghItems[0].synced_at) : '';
+    const hdr=document.createElement('div'); hdr.className='section-label';
+    hdr.innerHTML=`🐙 Mobility Match — GitHub Issues <span style="font-weight:400;text-transform:none;letter-spacing:0;color:#4b5563;font-size:10px;margin-left:8px">Sync: ${synced}</span>`;
+    c.appendChild(hdr);
+
+    filtered.forEach(g=>{
+      const vis=!q||[g.title,g.project_id||'',g.body||''].join(' ').toLowerCase().includes(q);
+      const typeLabel = (g.labels||[]).find(l=>l.startsWith('type:'))||'';
+      const typeKey   = typeLabel.replace('type:','');
+      const card=document.createElement('div');
+      card.className=`gh-card type-${typeKey} ${!vis?'hidden':''}`;
+      card.onclick=()=>window.open(g.url,'_blank');
+      card.innerHTML=`
+        <div class="gh-icon">${typeKey==='bug'?'🐛':typeKey==='feature'?'✨':typeKey==='docs'?'📄':'🔧'}</div>
+        <div class="gh-body">
+          <div class="gh-title">${g.title}</div>
+          <div class="gh-meta">
+            <span class="gh-num">#${g.number}</span>
+            ${g.project_id&&g.project_id!=='META'?`<span class="gh-pid">${g.project_id}</span>`:''}
+            ${(g.labels||[]).map(l=>{const k=l.replace('type:','');return`<span class="gh-label ${l.startsWith('type:')?'type-'+k:'default'}">${l}</span>`;}).join('')}
+            <button class="gh-open-link" onclick="event.stopPropagation();window.open('${g.url}','_blank')">↗ GitHub</button>
+          </div>
+        </div>`;
+      c.appendChild(card);
+    });
+  }
+
+  if (!c.children.length) {
+    c.innerHTML='<div class="loading" style="padding:40px">Keine Einträge für diesen Filter</div>';
+  }
+}
+
+// ── KANBAN ────────────────────────────────────────────────────────────────
+function setKanbanSort(s) {
+  kanbanSort=s;
+  ['prio','due','date','title'].forEach(x=>document.getElementById('sort-'+x).classList.toggle('active',x===s));
+  renderKanban();
+}
+
+function setKanbanSource(s) {
+  kanbanSource=s;
+  ['all','tasks','github'].forEach(x=>document.getElementById('ksrc-'+x).classList.toggle('active',x===s));
+  renderKanban();
+}
+
+function setKanbanProject(p) {
+  kanbanProject=p;
+  document.querySelectorAll('.kproj-btn').forEach(b=>b.classList.toggle('active', b.dataset.p===p));
+  renderKanban();
+}
+
+function buildProjectChips() {
+  const projects = [...new Set(tasks.map(t=>t.project).filter(Boolean))];
+  const container = document.getElementById('kanban-project-filters');
+  container.innerHTML = `<button class="sort-btn kproj-btn active" data-p="all" onclick="setKanbanProject('all')">Alle</button>` +
+    projects.map(p=>`<button class="sort-btn kproj-btn" data-p="${p}" onclick="setKanbanProject('${p}')">${p}</button>`).join('');
+}
+
+function sortedTasks(arr) {
+  const copy=[...arr];
+  if(kanbanSort==='due') return copy.sort((a,b)=>{
+    if(!a.due_date&&!b.due_date)return 0; if(!a.due_date)return 1; if(!b.due_date)return -1;
+    return a.due_date.localeCompare(b.due_date);
+  });
+  if(kanbanSort==='date') return copy.sort((a,b)=>new Date(b.created_at)-new Date(a.created_at));
+  if(kanbanSort==='title') return copy.sort((a,b)=>a.title.localeCompare(b.title,'de'));
+  // prio: high > mid > low
+  const po={'prio-high':0,'prio-mid':1,'prio-low':2};
+  return copy.sort((a,b)=>(po[a.priority]||1)-(po[b.priority]||1));
+}
+
+function renderKanban() {
+  buildProjectChips();
+  const cols={'prio-high':'col-high','prio-mid':'col-mid','prio-low':'col-low','done':'col-done'};
+  const q=(document.getElementById('search').value||'').toLowerCase();
+  Object.values(cols).forEach(id=>[...document.getElementById(id).querySelectorAll('.k-card')].forEach(x=>x.remove()));
+  const counts={'col-high':0,'col-mid':0,'col-low':0,'col-done':0};
+
+  // ── My Tasks ──
+  const showTasks = kanbanSource==='all' || kanbanSource==='tasks';
+  if (showTasks) {
+    let filtered = sortedTasks(tasks);
+    if (kanbanProject!=='all') filtered=filtered.filter(t=>t.project===kanbanProject);
+
+    filtered.forEach(t=>{
+      const vis=!q||[t.title,t.project||''].join(' ').toLowerCase().includes(q);
+      const isDone=t.status==='done';
+      const colId=cols[isDone?'done':t.priority]||'col-low';
+      counts[colId]++;
+      const subs=t.subtasks||[]; const sdone=subs.filter(s=>s.done).length;
+      const card=document.createElement('div');
+      card.className=`k-card ${isDone?'done-card':t.priority} ${!vis?'hidden':''}`;
+      card.draggable=true; card.dataset.id=t.id;
+      card.innerHTML=`
+        <div class="k-title" onclick="openDetail('${t.id}')">${t.title}</div>
+        <div class="k-meta">
+          ${t.project?`<span class="k-badge">${t.project}</span>`:''}
+          ${dueBadge(t.due_date,'k-due')}
+          ${subs.length?`<span class="k-badge">${sdone}/${subs.length}✓</span>`:''}
+          <span class="k-check" onclick="event.stopPropagation();toggleTask('${t.id}')">${isDone?'↩':'✓'}</span>
+        </div>`;
+      card.ondragstart=e=>{dragId=t.id;setTimeout(()=>card.classList.add('dragging'),0);e.dataTransfer.effectAllowed='move';};
+      card.ondragend=()=>card.classList.remove('dragging');
+      document.getElementById(colId).appendChild(card);
+    });
+  }
+
+  Object.entries(counts).forEach(([c,n])=>{const el=document.getElementById('cnt-'+c.replace('col-',''));if(el)el.textContent=n;});
+
+  // ── GitHub / PROJECT-STATUS Items ──
+  const showGh = kanbanSource==='all' || kanbanSource==='github';
+  const ghSection = document.getElementById('kanban-gh-section');
+  const ghContainer = document.getElementById('kanban-gh-items');
+  ghContainer.innerHTML='';
+
+  if (showGh && ghItems.length) {
+    // show open + backlog (active items); closed = archived
+    const visible = ghItems.filter(g=>(g.state==='open'||g.state==='backlog') && (!q||g.title.toLowerCase().includes(q)));
+    ghSection.style.display = visible.length ? 'block' : 'none';
+
+    // Group: open first, then backlog
+    const openItems    = visible.filter(g=>g.state==='open');
+    const backlogItems = visible.filter(g=>g.state==='backlog');
+
+    const renderGhCard = (g) => {
+      const typeLabel=(g.labels||[]).find(l=>l.startsWith('type:'))||'';
+      const typeKey=typeLabel.replace('type:','');
+      const isPS = g.type==='project-status';
+      const isBacklog = g.state==='backlog';
+      const card=document.createElement('div');
+      card.className=`k-card type-${typeKey}${isBacklog?' backlog-card':''}`;
+      card.style.cursor='pointer';
+      card.onclick=()=>window.open(g.url,'_blank');
+      card.innerHTML=`
+        <div class="k-title">${g.title}</div>
+        <div class="k-meta">
+          <span class="k-badge" style="color:${isBacklog?'#6b7280':'#a78bfa'}">${isBacklog?'⬜ Backlog':isPS?'📋 PS':'🐙 #'+g.number}</span>
+          ${g.project_id&&g.project_id!=='META'?`<span class="k-badge" style="color:#94a3b8">${g.project_id}</span>`:''}
+          ${(g.labels||[]).map(l=>{
+            const k=l.replace('type:','');
+            const colors={'feature':'#a78bfa','bug':'#ef4444','docs':'#60a5fa','qa':'#34d399','compliance':'#f59e0b','make':'#fb923c','go-live':'#f97316','nav':'#06b6d4','optional':'#84cc16','content':'#e879f9'};
+            return `<span class="k-badge" style="color:${colors[k]||'#6b7280'}">${l}</span>`;
+          }).join('')}
+          <span class="k-check" style="margin-left:auto" onclick="event.stopPropagation();window.open('${g.url}','_blank')">↗</span>
+        </div>`;
+      ghContainer.appendChild(card);
+    };
+
+    openItems.forEach(renderGhCard);
+    if (backlogItems.length) {
+      const sep=document.createElement('div');
+      sep.style.cssText='grid-column:1/-1;font-size:10px;font-weight:600;color:#6b7280;text-transform:uppercase;letter-spacing:.06em;padding:8px 0 4px;border-top:1px solid rgba(255,255,255,.05);margin-top:4px';
+      sep.textContent=`⬜ Backlog (${backlogItems.length})`;
+      ghContainer.appendChild(sep);
+      backlogItems.forEach(renderGhCard);
+    }
+  } else {
+    ghSection.style.display='none';
+  }
+}
+
+// ── EMAILS ────────────────────────────────────────────────────────────────
+function updateEmailCount() {
+  const unread = emails.filter(e=>!e.is_read).length;
+  document.getElementById('cnt-tab-email').textContent = unread||emails.length;
+}
+
+function setEmailFilter(f) {
+  emailFilter=f;
+  ['all','unread','urgent','todo'].forEach(x=>document.getElementById('ef-'+x).classList.toggle('active',x===f));
+  renderEmails();
+}
+
+function renderEmails() {
+  const c = document.getElementById('email-content');
+
+  if (!emails.length) {
+    c.innerHTML = `
+      <div class="email-setup-notice">
+        <div style="font-size:40px;margin-bottom:12px">📬</div>
+        <h3>Posteingang verbinden</h3>
+        <p>Verbinde deine IONOS-Postfächer damit eingehende Mails hier erscheinen, automatisch priorisiert und mit Todo-Vorschlägen versehen werden.</p>
+        <div class="setup-steps">
+          <div class="setup-step"><div class="step-num">1</div><span>make.com Szenario mit IMAP Watch für beide Postfächer einrichten</span></div>
+          <div class="setup-step"><div class="step-num">2</div><span>Webhook schreibt jede Mail in die Supabase <code>emails</code>-Tabelle</span></div>
+          <div class="setup-step"><div class="step-num">3</div><span>KI-Klassifizierung (dringend / todo / info) automatisch über Claude API</span></div>
+          <div class="setup-step"><div class="step-num">4</div><span>Hier erscheinen Mails live — mit 1-Klick zu Tasks konvertierbar</span></div>
+        </div>
+        <div style="margin-top:20px;font-size:12px;color:#6b7280">→ Teile mir die beiden E-Mail-Adressen mit, ich richte das make.com Szenario ein</div>
+      </div>`;
+    return;
+  }
+
+  // Filter
+  let filtered = emails;
+  if(emailFilter==='unread') filtered=emails.filter(e=>!e.is_read);
+  if(emailFilter==='urgent') filtered=emails.filter(e=>e.priority==='high');
+  if(emailFilter==='todo')   filtered=emails.filter(e=>e.ai_action);
+
+  const q=(document.getElementById('search').value||'').toLowerCase();
+
+  // Group by mailbox
+  const boxes=[...new Set(filtered.map(e=>e.mailbox))];
+  if(!boxes.length){c.innerHTML='<div class="loading">Keine Mails gefunden</div>';return;}
+
+  const colCount = Math.min(boxes.length,2);
+  c.innerHTML = boxes.map(box=>`
+    <div>
+      <div class="email-col-header">
+        <span>📬 ${box}</span>
+        <span style="font-size:10px;color:#6b7280">${filtered.filter(e=>e.mailbox===box).length} Mails</span>
+      </div>
+      ${filtered.filter(e=>e.mailbox===box).map(e=>{
+        const vis=!q||[e.subject||'',e.from_name||'',e.from_email||'',e.body_preview||''].join(' ').toLowerCase().includes(q);
+        const aiCls=e.priority==='high'?'urgent':e.ai_action?'todo':'info';
+        return `<div class="email-card ${!e.is_read?'unread':''} ${e.priority==='high'?'prio-high':''} ${!vis?'hidden':''}" onclick="openEmailDetail('${e.id}')">
+          <div class="email-from">
+            <span class="email-from-name">${e.from_name||e.from_email||'Unbekannt'}</span>
+            <span class="email-time">${formatTimeAgo(e.received_at)}</span>
+          </div>
+          <div class="email-subject">${e.subject||'(kein Betreff)'}</div>
+          <div class="email-preview">${e.body_preview||''}</div>
+          ${e.ai_summary?`<div class="email-ai-row">
+            <span class="email-ai-badge ${aiCls}">${aiCls==='urgent'?'⚠️ Dringend':aiCls==='todo'?'📋 Todo':'ℹ️ Info'}</span>
+            <span class="email-ai-text">${e.ai_summary}</span>
+            ${e.ai_action?`<button class="email-create-task" onclick="event.stopPropagation();createTaskFromEmailId('${e.id}')">+ Task</button>`:''}
+          </div>`:''}
+        </div>`;
+      }).join('')}
+    </div>`).join('');
+}
+
+// ── Email Detail ──────────────────────────────────────────────────────────
+function openEmailDetail(id) {
+  const e=emails.find(x=>x.id===id); if(!e)return;
+  currentEmailId=id;
+  document.getElementById('ed-subject').textContent=e.subject||'(kein Betreff)';
+  document.getElementById('ed-meta').innerHTML=`
+    <span>Von: <strong style="color:#a5b4fc">${e.from_name||''} &lt;${e.from_email||''}&gt;</strong></span>
+    <span>📬 ${e.mailbox}</span>
+    <span>📅 ${formatDateTime(e.received_at)}</span>`;
+  document.getElementById('ed-body').textContent=e.body_full||e.body_preview||'(kein Inhalt)';
+  const aiEl=document.getElementById('ed-ai');
+  if(e.ai_summary){
+    aiEl.style.display='block';
+    document.getElementById('ed-ai-content').innerHTML=`
+      <div style="font-size:13px;color:#d1d5db;margin-bottom:8px">${e.ai_summary}</div>
+      ${e.ai_action?`<div style="font-size:12px;color:#9ca3af">Vorgeschlagene Aktion: ${e.ai_action}</div>`:''}`;
+  } else {aiEl.style.display='none';}
+  document.getElementById('email-detail-modal').classList.add('open');
+}
+function closeEmailDetail(){document.getElementById('email-detail-modal').classList.remove('open');currentEmailId=null;}
+async function toggleEmailRead(){
+  if(!currentEmailId)return;
+  const e=emails.find(x=>x.id===currentEmailId); if(!e)return;
+  await sb.from('emails').update({is_read:!e.is_read}).eq('id',currentEmailId);
+  e.is_read=!e.is_read;
+  renderEmails();
+  closeEmailDetail();
+}
+async function createTaskFromEmailId(emailId){
+  const e=emails.find(x=>x.id===emailId); if(!e)return;
+  const maxPos=tasks.reduce((m,t)=>Math.max(m,t.position||0),0);
+  const nt={id:'task-'+Date.now(),title:e.ai_action||e.subject||'Mail-Task',project:null,priority:'prio-mid',status:'open',section:'Wichtig',position:maxPos+1,description:`Von: ${e.from_email}\nBetreff: ${e.subject}\n\n${e.ai_summary||''}`,assignee:'Fabian',subtasks:[],comments:[]};
+  const {error}=await sb.from('tasks').insert(nt);
+  if(error){showToast('⚠️ '+error.message);return;}
+  await sb.from('emails').update({task_created:nt.id}).eq('id',emailId);
+  tasks.push(nt);
+  renderAll();
+  showToast('✅ Task angelegt');
+}
+function createTaskFromEmail(){if(currentEmailId)createTaskFromEmailId(currentEmailId);}
+
+// ── Toggle ────────────────────────────────────────────────────────────────
+async function toggleTask(id){
+  const t=tasks.find(x=>x.id===id); if(!t)return;
+  const ns=t.status==='done'?'open':'done';
+  await sb.from('tasks').update({status:ns,updated_at:new Date().toISOString()}).eq('id',id);
+  t.status=ns; renderAll(); showToast(ns==='done'?'✅ Erledigt!':'↩ Wieder offen');
+}
+
+// ── Detail Modal ──────────────────────────────────────────────────────────
+function openDetail(id){
+  const t=tasks.find(x=>x.id===id); if(!t)return;
+  detailTaskId=id;
+  localSubtasks=JSON.parse(JSON.stringify(t.subtasks||[]));
+  localComments=JSON.parse(JSON.stringify(t.comments||[]));
+  document.getElementById('d-title').value=t.title||'';
+  document.getElementById('d-prio').value=t.priority||'prio-mid';
+  document.getElementById('d-status').value=t.status||'open';
+  document.getElementById('d-project').value=t.project||'';
+  document.getElementById('d-section').value=t.section||'Geplant';
+  document.getElementById('d-due').value=t.due_date||'';
+  document.getElementById('d-assignee').value=t.assignee||'';
+  document.getElementById('d-desc').value=t.description||'';
+  document.getElementById('d-blocked').value=t.blocked_by||'';
+  document.getElementById('d-meta').innerHTML=`<span>🗓 ${formatDateTime(t.created_at)}</span>${t.updated_at!==t.created_at?`<span>✏️ ${formatDateTime(t.updated_at)}</span>`:''}<span style="margin-left:auto;opacity:0.4">${t.id}</span>`;
+  updatePrioBar(); renderSubtasks(); renderComments();
+  document.getElementById('detail-modal').classList.add('open');
+  document.getElementById('d-title').focus();
+}
+function updatePrioBar(){document.getElementById('d-prio-bar').className='detail-prio-bar '+document.getElementById('d-prio').value;}
+function closeDetailModal(){document.getElementById('detail-modal').classList.remove('open');detailTaskId=null;}
+async function saveDetailTask(){
+  if(!detailTaskId)return;
+  const u={title:document.getElementById('d-title').value.trim(),priority:document.getElementById('d-prio').value,status:document.getElementById('d-status').value,project:document.getElementById('d-project').value.trim()||null,section:document.getElementById('d-section').value,due_date:document.getElementById('d-due').value||null,assignee:document.getElementById('d-assignee').value.trim()||null,description:document.getElementById('d-desc').value.trim()||null,blocked_by:document.getElementById('d-blocked').value.trim()||null,subtasks:localSubtasks,comments:localComments,updated_at:new Date().toISOString()};
+  if(!u.title){document.getElementById('d-title').focus();return;}
+  const {error}=await sb.from('tasks').update(u).eq('id',detailTaskId);
+  if(error){showToast('⚠️ '+error.message);return;}
+  const idx=tasks.findIndex(x=>x.id===detailTaskId); if(idx!==-1)Object.assign(tasks[idx],u);
+  renderAll(); closeDetailModal(); showToast('✅ Gespeichert');
+}
+async function deleteTask(){
+  if(!detailTaskId)return;
+  const t=tasks.find(x=>x.id===detailTaskId);
+  if(!confirm(`"${t?.title}" löschen?`))return;
+  await sb.from('tasks').delete().eq('id',detailTaskId);
+  tasks=tasks.filter(x=>x.id!==detailTaskId); renderAll(); closeDetailModal(); showToast('🗑 Gelöscht');
+}
+
+// ── Subtasks ──────────────────────────────────────────────────────────────
+function renderSubtasks(){
+  const list=document.getElementById('subtasks-list'); list.innerHTML='';
+  const tot=localSubtasks.length; const dn=localSubtasks.filter(s=>s.done).length;
+  document.getElementById('subtask-progress-text').textContent=tot?`${dn}/${tot}`:'';
+  document.getElementById('subtask-progress-fill').style.width=tot?(dn/tot*100)+'%':'0%';
+  localSubtasks.forEach((s,i)=>{
+    const row=document.createElement('div'); row.className='subtask-item';
+    row.innerHTML=`<div class="subtask-cb ${s.done?'checked':''}" onclick="toggleSubtask(${i})"></div><input class="subtask-text ${s.done?'done-text':''}" value="${s.text.replace(/"/g,'&quot;')}" onchange="localSubtasks[${i}].text=this.value"><button class="subtask-del" onclick="removeSubtask(${i})">×</button>`;
+    list.appendChild(row);
+  });
+}
+function toggleSubtask(i){localSubtasks[i].done=!localSubtasks[i].done;renderSubtasks();}
+function removeSubtask(i){localSubtasks.splice(i,1);renderSubtasks();}
+function addSubtask(){const inp=document.getElementById('subtask-new-input');const txt=inp.value.trim();if(!txt)return;localSubtasks.push({id:'st-'+Date.now(),text:txt,done:false});inp.value='';renderSubtasks();inp.focus();}
+
+// ── Comments ──────────────────────────────────────────────────────────────
+function renderComments(){
+  const list=document.getElementById('comments-list'); list.innerHTML='';
+  if(!localComments.length){list.innerHTML='<div style="font-size:11px;color:#4b5563;padding:6px 0">Noch keine Kommentare.</div>';return;}
+  localComments.forEach(c=>{const div=document.createElement('div');div.className='comment-item';div.innerHTML=`<div class="comment-meta"><span class="comment-author">${c.author||'Fabian'}</span><span>${formatDateTime(c.created_at)}</span></div><div class="comment-text">${c.text}</div>`;list.appendChild(div);});
+}
+function addComment(){const inp=document.getElementById('comment-new-input');const txt=inp.value.trim();if(!txt)return;localComments.push({id:'cm-'+Date.now(),author:'Fabian',text:txt,created_at:new Date().toISOString()});inp.value='';renderComments();}
+
+// ── Drag & Drop ───────────────────────────────────────────────────────────
+function onDragOver(e){e.preventDefault();e.currentTarget.classList.add('drag-over');}
+function onDragLeave(e){e.currentTarget.classList.remove('drag-over');}
+async function onDrop(e,np,ns){
+  e.preventDefault();e.currentTarget.classList.remove('drag-over');if(!dragId)return;
+  const t=tasks.find(x=>x.id===dragId);if(!t)return;
+  const isDone=np==='done';
+  const u=isDone?{status:'done',updated_at:new Date().toISOString()}:{priority:np,section:ns,status:'open',updated_at:new Date().toISOString()};
+  await sb.from('tasks').update(u).eq('id',dragId);
+  Object.assign(t,u);renderAll();showToast(`📌 → ${ns}`);dragId=null;
+}
+
+// ── Search ────────────────────────────────────────────────────────────────
+function filterAll(q){
+  q=q.toLowerCase();
+  document.querySelectorAll('.task-card,.k-card').forEach(c=>c.classList.toggle('hidden',!!q&&!c.textContent.toLowerCase().includes(q)));
+  document.querySelectorAll('.email-card').forEach(c=>c.classList.toggle('hidden',!!q&&!c.textContent.toLowerCase().includes(q)));
+}
+
+// ── Tabs ──────────────────────────────────────────────────────────────────
+function switchTab(t){
+  currentTab=t;
+  ['list','kanban','email'].forEach(x=>{
+    document.getElementById('view-'+x).classList.toggle('active',x===t);
+    document.getElementById('tab-'+x).classList.toggle('active',x===t);
+  });
+  // source filter bar only on list view
+  document.getElementById('source-filter-bar').style.display = t==='list' ? 'flex' : 'none';
+  if(t==='kanban')renderKanban();
+  if(t==='email')renderEmails();
+}
+
+// ── Add Task ──────────────────────────────────────────────────────────────
+function openAddModal(){document.getElementById('add-modal').classList.add('open');document.getElementById('new-due').value=new Date().toISOString().split('T')[0];document.getElementById('new-title').focus();}
+function closeAddModal(){document.getElementById('add-modal').classList.remove('open');}
+async function saveNewTask(){
+  const title=document.getElementById('new-title').value.trim(); if(!title){document.getElementById('new-title').focus();return;}
+  const prio=document.getElementById('new-prio').value;
+  const sec=prio==='prio-high'?'Kritisch':prio==='prio-mid'?'Wichtig':'Geplant';
+  const maxPos=tasks.reduce((m,t)=>Math.max(m,t.position||0),0);
+  const nt={id:'task-'+Date.now(),title,project:document.getElementById('new-project').value.trim()||null,priority:prio,status:'open',section:sec,position:maxPos+1,due_date:document.getElementById('new-due').value||null,assignee:document.getElementById('new-assignee').value.trim()||'Fabian',description:document.getElementById('new-desc').value.trim()||null,blocked_by:document.getElementById('new-blocked').value.trim()||null,subtasks:[],comments:[]};
+  const {error}=await sb.from('tasks').insert(nt); if(error){showToast('⚠️ '+error.message);return;}
+  tasks.push(nt);renderAll();closeAddModal();
+  ['new-title','new-project','new-blocked','new-desc'].forEach(id=>document.getElementById(id).value='');
+  document.getElementById('new-assignee').value='Fabian';
+  showToast('✅ Task gespeichert');
+}
+
+// ── Progress ──────────────────────────────────────────────────────────────
+function updateProgress(){
+  const tot=tasks.length,dn=tasks.filter(t=>t.status==='done').length;
+  document.getElementById('progress').style.width=(tot?dn/tot*100:0)+'%';
+  document.getElementById('progress-label').textContent=`${dn}/${tot} erledigt`;
+}
+
+// ── Toast ─────────────────────────────────────────────────────────────────
+function showToast(msg){const t=document.getElementById('toast');t.textContent=msg;t.classList.add('show');setTimeout(()=>t.classList.remove('show'),2500);}
+
+// ── Keyboard ──────────────────────────────────────────────────────────────
+document.addEventListener('keydown',e=>{
+  if(e.key==='Escape'){closeDetailModal();closeAddModal();closeEmailDetail();}
+  if((e.metaKey||e.ctrlKey)&&e.key==='k'){e.preventDefault();openAddModal();}
+  if((e.metaKey||e.ctrlKey)&&e.key==='Enter'){
+    if(document.getElementById('detail-modal').classList.contains('open'))saveDetailTask();
+    else if(document.getElementById('add-modal').classList.contains('open'))saveNewTask();
+  }
+});
+
+init();
+</script>
+</body>
+</html>
