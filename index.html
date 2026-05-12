@@ -403,7 +403,12 @@
     <h2>➕ Neue Aufgabe</h2>
     <div class="fg"><label>Titel *</label><input type="text" id="new-title" placeholder="Was muss erledigt werden?"></div>
     <div class="modal-row">
-      <div class="fg"><label>Projekt</label><input type="text" id="new-project" placeholder="z.B. 9drive"></div>
+      <div class="fg"><label>Projekt</label>
+        <div style="display:flex;gap:6px">
+          <select id="new-project" style="flex:1"></select>
+          <button class="btn" title="Neues Projekt anlegen" onclick="addNewProject('new-project')" style="padding:0 10px;font-size:15px;flex-shrink:0">+</button>
+        </div>
+      </div>
       <div class="fg"><label>Priorität</label>
         <select id="new-prio">
           <option value="prio-high">🔴 Kritisch</option>
@@ -450,7 +455,12 @@
         </div>
       </div>
       <div class="detail-row">
-        <div class="detail-field"><label>Projekt</label><input type="text" id="d-project" placeholder="z.B. 9drive"></div>
+        <div class="detail-field"><label>Projekt</label>
+          <div style="display:flex;gap:6px">
+            <select id="d-project" style="flex:1"></select>
+            <button class="btn" title="Neues Projekt anlegen" onclick="addNewProject('d-project')" style="padding:0 10px;font-size:15px;flex-shrink:0">+</button>
+          </div>
+        </div>
         <div class="detail-field"><label>Sektion</label>
           <select id="d-section">
             <option value="Kritisch">🔴 Kritisch</option>
@@ -537,6 +547,57 @@ let tasks = [];
 let emails = [];
 let ghItems = [];
 let dragId = null;
+
+// ── Projekt-Liste ──────────────────────────────────────────────────────────
+const DEFAULT_PROJECTS = [
+  '9drive','Allianz Pilot','Glinicke','Intern','Intern / HR',
+  'Klinik','Kunde Katzen','Meta / Marketing','Mobility Match',
+  'Nullleasing','Qbodyshop'
+];
+let projectList = JSON.parse(localStorage.getItem('cc_projects') || 'null') || [...DEFAULT_PROJECTS];
+
+function saveProjects() {
+  localStorage.setItem('cc_projects', JSON.stringify(projectList));
+}
+
+function populateProjectDropdowns(selectedValue = '') {
+  ['new-project','d-project'].forEach(id => {
+    const sel = document.getElementById(id);
+    if (!sel) return;
+    const current = sel.value || selectedValue;
+    sel.innerHTML = '<option value="">— Kein Projekt —</option>' +
+      projectList.map(p => `<option value="${p}" ${p===current?'selected':''}>${p}</option>`).join('');
+    if (current) sel.value = current;
+  });
+}
+
+function addNewProject(selectId) {
+  const name = prompt('Neues Projekt:');
+  if (!name || !name.trim()) return;
+  const clean = name.trim();
+  if (!projectList.includes(clean)) {
+    projectList.push(clean);
+    projectList.sort((a,b)=>a.localeCompare(b,'de'));
+    saveProjects();
+    populateProjectDropdowns(clean);
+  }
+  const sel = document.getElementById(selectId);
+  if (sel) sel.value = clean;
+}
+
+function syncProjectsFromTasks() {
+  // Projekte aus Supabase-Tasks ergänzen (falls neue dazukamen)
+  const fromTasks = [...new Set(tasks.map(t=>t.project).filter(Boolean))];
+  let changed = false;
+  fromTasks.forEach(p => {
+    if (!projectList.includes(p)) { projectList.push(p); changed = true; }
+  });
+  if (changed) {
+    projectList.sort((a,b)=>a.localeCompare(b,'de'));
+    saveProjects();
+  }
+  populateProjectDropdowns();
+}
 let currentTab = 'list';
 let kanbanSort = 'prio';
 let kanbanSource = 'all';
@@ -553,6 +614,7 @@ let currentEmailId = null;
 async function init() {
   document.getElementById('date-label').textContent =
     new Date().toLocaleDateString('de-DE',{weekday:'long',day:'2-digit',month:'long',year:'numeric'});
+  populateProjectDropdowns(); // sofort aus localStorage befüllen
   await Promise.all([loadTasks(), loadEmails(), loadGhItems()]);
   sb.channel('db-changes')
     .on('postgres_changes',{event:'*',schema:'public',table:'tasks'},()=>loadTasks())
@@ -570,6 +632,7 @@ async function loadGhItems() {
 async function loadTasks() {
   const {data} = await sb.from('tasks').select('*').order('position');
   tasks = data||[];
+  syncProjectsFromTasks();
   renderAll();
   checkDueDates();
   buildProjectChips();
@@ -993,6 +1056,7 @@ function openDetail(id){
   document.getElementById('d-title').value=t.title||'';
   document.getElementById('d-prio').value=t.priority||'prio-mid';
   document.getElementById('d-status').value=t.status||'open';
+  populateProjectDropdowns(t.project||'');
   document.getElementById('d-project').value=t.project||'';
   document.getElementById('d-section').value=t.section||'Geplant';
   document.getElementById('d-due').value=t.due_date||'';
@@ -1080,7 +1144,12 @@ function switchTab(t){
 }
 
 // ── Add Task ──────────────────────────────────────────────────────────────
-function openAddModal(){document.getElementById('add-modal').classList.add('open');document.getElementById('new-due').value=new Date().toISOString().split('T')[0];document.getElementById('new-title').focus();}
+function openAddModal(){
+  populateProjectDropdowns('');
+  document.getElementById('add-modal').classList.add('open');
+  document.getElementById('new-due').value=new Date().toISOString().split('T')[0];
+  document.getElementById('new-title').focus();
+}
 function closeAddModal(){document.getElementById('add-modal').classList.remove('open');}
 async function saveNewTask(){
   const title=document.getElementById('new-title').value.trim(); if(!title){document.getElementById('new-title').focus();return;}
